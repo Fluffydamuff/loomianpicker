@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="initial-scale=1.0">
+<title>FavoriteLoomianPicker</title><style>
+body {
+    background:#FFF;
+    color:#000;
+    font-family:verdana, sans-serif;
+    font-size:10pt;
+    margin:0;
+    padding:10px;
+}
+
+a:link, a:visited {
+    color:#008;
+    font-weight:bold;
+    text-decoration:none;
+}
+
+a:active, a:hover {
+    color:#ACF;
+}
+
+.info {
+    font-weight:bold;
+}
+
+button {
+    font-family:inherit;
+    cursor:pointer;
+    border:0;
+    border-radius:3px;
+    padding:0.3em 0.5em;
+    background:#CCC;
+    color:#000;
+}
+
+button:hover {
+    background:#DDD;
+}
+
+button.disabled {
+    background:#DDD;
+    color:#888;
+    cursor:not-allowed;
+}
+
+button.disabled:hover {
+    background:#DDD;
+}
+
+#container {
+    position:relative;
+    margin-left:-10px;
+    margin-right:-10px;
+    padding:10px;
+    overflow:hidden;
+}
+
+@media (min-width:1024px) {
+    /* Put the found favorites beside the picking div when the window is sufficiently large */
+    #picking {
+        float:left;
+        width:636px;
+    }
+
+    #secondary {
+        margin-left:646px;
+    }
+}
+
+@media (min-width:1300px) {
+    /* Once we get to the point where 636px is less than half of the width of the screen, make the picking div just take up half */
+    #picking {
+        width:50%;
+    }
+
+    #secondary {
+        margin-left:51%;
+    }
+}
+
+#pick {
+    background:#58F;
+    color:#FFF;
+    font-size:larger;
+    font-weight:bold;
+    width:6em;
+    border-radius:5px;
+    margin-right:10px;
+}
+
+#pick.disabled {
+    background:#ACF;
+}
+
+#pick:hover {
+    background:#ACF;
+}
+
+.item-list {
+    padding:0;
+    list-style-type:none;
+    line-height:100px;
+}
+
+.item-list li {
+    margin:0;
+    display:inline-block;
+    height:100px;
+    width:100px;
+    line-height:100px;
+    border:3px solid transparent;
+    text-align:center;
+    position:relative;
+    vertical-align:top;
+    overflow:hidden;
+    border-radius:100%;
+    background:#F7F7F7;
+    color:#000;
+}
+
+.item-list li img {
+    vertical-align:middle;
+    max-height:100%;
+    max-width:100%;
+}
+
+.item-list li span {
+    display:inline-block;
+    vertical-align:middle;
+    line-height:1.2;
+}
+
+@media (max-width:636px) {
+    .item-list {
+        line-height:75px;
+    }
+
+    .item-list li {
+        line-height:75px;
+        height:75px;
+        width:75px;
+    }
+}
+
+@media (max-width:423px) {
+    .item-list {
+        line-height:50px;
+    }
+
+    .item-list li {
+        line-height:50px;
+        height:50px;
+        width:50px;
+    }
+}
+
+#evaluating li {
+    cursor:pointer;
+}
+
+#favorites li {
+    cursor:move;
+}
+
+.item-list li:hover {
+    background:#CDF;
+}
+
+.item-list.sorting li:hover {
+    background:#F7F7F7;
+}
+
+#evaluating li.selected {
+    border:3px solid #7AC;
+}
+
+#evaluating, #buttons {
+    text-align:center;
+    margin:auto;
+}
+
+#evaluating li.notice {
+    width:auto;
+    height:auto;
+    max-width:260px;
+    margin:auto;
+    background:#F7F7F7;
+    border-radius:10px;
+    padding:30px 30px;
+    color:#000;
+    text-align:center;
+    line-height:1.4;
+    cursor:auto;
+    font-size:10pt;
+}
+
+#buttons {
+    margin-top:30px;
+    position:relative;
+    z-index:3;
+}
+</style>
+</head>
+<body>
+<h1>Favorite Loomian Picker</h1>
+
+<p>You can include any content you want here.</p>
+
+<p><label>Gleam mode:
+<select id="gleam-mode">
+<option value="normal">None</option>
+<option value="alpha">Alpha Gleam</option>
+<option value="gamma">Gamma Gleam</option>
+</select></label><br>
+Choose how all the Loomians are shown.</p><p><label>Maximum batch size: <input type="number" id="max-batch-size" min="2" max="20" style="width:4em"></label><br>
+</p>
+
+<p><b>If you would like to start from scratch, click this button:</b> <button type="button" id="reset">Reset</button></p>Changes all current loomians to their aplha gleam form.</p>
+<div id="container">
+
+<div id="picking">
+<ul id="evaluating" class="item-list">
+</ul>
+
+<p id="buttons"><button id="pick">Pick</button> <button id="pass">Pass</button> <button id="undo">Undo</button> <button id="redo">Redo</button></p>
+</div>
+
+<div id="secondary">
+<h2>Found favorites</h2>
+
+<ol id="favorites" class="item-list">
+</ol>
+</div>
+</div>
+<script src="https://code.jquery.com/jquery-1.12.4.min.js"></script>
+<script src="picker.js"></script>
+<script src="picker-ui.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.7.0/Sortable.min.js"></script>
+<script>
+'use strict';
+
+var items = [
+    
+{id: 'gargolem-attack', name: 'Gargolem (Attack)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e6/Gargolem-Attack-model.png/revision/latest?cb=20230508041955', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Gargolem-Attack-Alpha-model.png/revision/latest?cb=20231118043543', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Gargolem-Attack-Gamma-model.png/revision/latest?cb=20221110014243'},
+    {id: 'gargolem-defense', name: 'Gargolem (Defense)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Gargolem-Defense-model.png/revision/latest?cb=20230508042001', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b1/Gargolem-Defense-Alpha-model.png/revision/latest?cb=20221110014125', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/10/Gargolem-Defense-Gamma-model.png/revision/latest?cb=20221110014313'},
+    {id: 'gargolem-speed', name: 'Gargolem (Speed)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d4/Gargolem-Speed-model.png/revision/latest?cb=20230508042008', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/48/Gargolem-Speed-Alpha-model.png/revision/latest?cb=20221110014155', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Gargolem-Speed-Gamma-model.png/revision/latest?cb=20221110014344'},
+    {id: 'glintera-electric', name: 'Glintera (Electric)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a2/Glintera-Electric-model.png/revision/latest?cb=20261110073559', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7b/Glintera-Electric-Alpha-model.png/revision/latest?cb=20261101122017', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/77/Glintera-Electric-Gamma-model.png/revision/latest?cb=20261101093126'},
+    {id: 'glintera-fire', name: 'Glintera (Fire)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Glintera-Fire-model.png/revision/latest?cb=20261110073520', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/36/Glintera-Fire-Alpha-model.png/revision/latest?cb=20261103161458', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Glintera-Fire-Gamma-model.png/revision/latest?cb=20261114203857'},
+    {id: 'glintera-light', name: 'Glintera (Light)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/03/Glintera-Light-model.png/revision/latest?cb=20261110073539', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/64/Glintera-Light-Alpha-model.png/revision/latest?cb=20261031040125', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/48/Glintera-Light-Gamma-model.png/revision/latest?cb=20261031040033'},
+    {id: 'glintera-water', name: 'Glintera (Water)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/35/Glintera-Water-model.png/revision/latest?cb=20261110073527', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f3/Glintera-Water-Alpha-model.png/revision/latest?cb=20261127233022', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/44/Glintera-Water-Gamma-model.png/revision/latest?cb=20261127232755'},
+    {id: 'swirelle-lemon', name: 'Swirelle (Lemon)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fc/Swirelle-Lemon-model.png/revision/latest?cb=20250702062413', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/66/Swirelle-Lemon-Alpha-model.png/revision/latest?cb=20241118045800', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e9/Swirelle-Lemon-Gamma-model.png/revision/latest?cb=20220926001544'},
+    {id: 'swirelle-raspberry', name: 'Swirelle (Raspberry)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Swirelle-Raspberry-model.png/revision/latest?cb=20250702062405', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/12/Swirelle-Raspberry-Alpha-model.png/revision/latest?cb=20230218045943', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Swirelle-Raspberry-Gamma-model.png/revision/latest?cb=20251109063637'},
+    {id: 'swirelle-strawberry', name: 'Swirelle (Strawberry)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Swirelle-Strawberry-model.png/revision/latest?cb=20250702062352', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/06/Swirelle-Strawberry-Alpha-model.png/revision/latest?cb=20230218045607', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5d/Swirelle-Strawberry-Gamma-model.png/revision/latest?cb=20230503040758'},
+    {id: 'wolkin-metal', name: 'Wolkin (Metal)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/33/Wolkin-Metal-model.png/revision/latest?cb=20261103043730', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/de/Wolkin-Metal-Alpha-model.png/revision/latest?cb=20261106191037', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Wolkin-Metal-Gamma-model.png/revision/latest?cb=20261126020837'},
+    {id: 'fenreign-ice', name: 'Fenreign (Ice)', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Fenreign-Ice-model.png/revision/latest?cb=20261102041613', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/de/Fenreign-Ice-Alpha-model.png/revision/latest?cb=20261204034254', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1d/Fenreign-Ice-Gamma-model.png/revision/latest?cb=20261204034306'},
+    {id: 'akhalos', name: 'Akhalos', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fb/Akhalos-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/94/Akhalos-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Akhalos-Gamma-model.png'},
+    {id: 'amphiton', name: 'Amphiton', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/57/Amphiton-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/60/Amphiton-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5e/Amphiton-Gamma-model.png'},
+    {id: 'ampole', name: 'Ampole', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8a/Ampole-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Ampole-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ee/Ampole-Gamma-model.png'},
+    {id: 'antsee', name: 'Antsee', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1e/Antsee-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Antsee-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Antsee-Gamma-model.png'},
+    {id: 'arapaigo', name: 'Arapaigo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/21/Arapaigo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8e/Arapaigo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/20/Arapaigo-Gamma-model.png'},
+    {id: 'arceros', name: 'Arceros', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3a/Arceros-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/93/Arceros-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/06/Arceros-Gamma-model.png'},
+    {id: 'archanox', name: 'Archanox', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/75/Archanox-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/02/Archanox-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5a/Archanox-Gamma-model.png'},
+    {id: 'arketta', name: 'Arketta', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Arketta-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/85/Arketta-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d4/Arketta-Gamma-model.png'},
+    {id: 'avitross', name: 'Avitross', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Avitross-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Avitross-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Avitross-Gamma-model.png'},
+    {id: 'babore', name: 'Babore', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d6/Babore-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Babore-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6e/Babore-Gamma-model.png'},
+    {id: 'banfino', name: 'Banfino', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/73/Banfino-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/86/Banfino-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d4/Banfino-Gamma-model.png'},
+    {id: 'banokey', name: 'Banokey', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b9/Banokey-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c4/Banokey-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/19/Banokey-Gamma-model.png'},
+    {id: 'banooh', name: 'Banooh', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b4/Banooh-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/35/Banooh-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Banooh-Gamma-model.png'},
+    {id: 'barbadger', name: 'Barbadger', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Barbadger-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Barbadger-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e1/Barbadger-Gamma-model.png'},
+    {id: 'barblast', name: 'Barblast', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5e/Barblast-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/29/Barblast-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5a/Barblast-Gamma-model.png'},
+    {id: 'behemoroth', name: 'Behemoroth', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c3/Behemoroth-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/89/Behemoroth-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Behemoroth-Gamma-model.png'},
+    {id: 'berserus', name: 'Berserus', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/58/Berserus-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Berserus-Alpha-model.png/revision/latest?cb=20261206055820', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Berserus-Gamma-model.png'},
+    {id: 'bezeldew', name: 'Bezeldew', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Bezeldew-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Bezeldew-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c9/Bezeldew-Gamma-model.png'},
+    {id: 'billoforge', name: 'Billoforge', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a7/Billoforge-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6c/Billoforge-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Billoforge-Gamma-model.png'},
+    {id: 'bismyotis', name: 'Bismyotis', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b2/Bismyotis-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Bismyotis-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cb/Bismyotis-Gamma-model.png'},
+    {id: 'biwarned', name: 'Biwarned', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/54/Biwarned-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f3/Biwarned-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5d/Biwarned-Gamma-model.png'},
+    {id: 'bloatox', name: 'Bloatox', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Bloatox-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Bloatox-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/71/Bloatox-Gamma-model.png'},
+    {id: 'boarrok', name: 'Boarrok', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Boarrok-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/41/Boarrok-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e2/Boarrok-Gamma-model.png'},
+    {id: 'boonary', name: 'Boonary', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Boonary-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/11/Boonary-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/69/Boonary-Gamma-model.png'},
+    {id: 'borealisk', name: 'Borealisk', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Borealisk-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2d/Borealisk-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e0/Borealisk-Gamma-model.png'},
+    {id: 'brawfin', name: 'Brawfin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/78/Brawfin-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/17/Brawfin-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Brawfin-Gamma-model.png'},
+    {id: 'broncotta', name: 'Broncotta', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Broncotta-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/27/Broncotta-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Broncotta-Gamma-model.png'},
+    {id: 'bunnecki', name: 'Bunnecki', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fc/Bunnecki-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b8/Bunnecki-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/13/Bunnecki-Gamma-model.png'},
+    {id: 'bunpuff', name: 'Bunpuff', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/de/Bunpuff-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f7/Bunpuff-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Bunpuff-Gamma-model.png'},
+    {id: 'burroach', name: 'Burroach', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f4/Burroach-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c4/Burroach-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Burroach-Gamma-model.png'},
+    {id: 'buzzolen', name: 'Buzzolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3e/Buzzolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/eb/Buzzolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Buzzolen-Gamma-model.png'},
+    {id: 'cafnote', name: 'Cafnote', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dd/Cafnote-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/23/Cafnote-M-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Cafnote-M-Gamma-model.png'},
+    {id: 'caranade', name: 'Caranade', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/23/Caranade-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e2/Caranade-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/84/Caranade-Gamma-model.png'},
+    {id: 'carapede', name: 'Carapede', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/71/Carapede-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/19/Carapede-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9b/Carapede-Gamma-model.png'},
+    {id: 'cathorn', name: 'Cathorn', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/42/Cathorn-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/82/Cathorn-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/23/Cathorn-Gamma-model.png'},
+    {id: 'cavenish', name: 'Cavenish', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Cavenish-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b3/Cavenish-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3a/Cavenish-Gamma-model.png'},
+    {id: 'celesting', name: 'Celesting', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4f/Celesting-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Celesting-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6a/Celesting-Gamma-model.png'},
+    {id: 'cephalops', name: 'Cephalops', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/35/Cephalops-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Cephalops-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e1/Cephalops-Gamma-model.png'},
+    {id: 'ceratot', name: 'Ceratot', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dd/Ceratot-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Ceratot-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7e/Ceratot-Gamma-model.png'},
+    {id: 'cervolen', name: 'Cervolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Cervolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3d/Cervolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9b/Cervolen-Gamma-model.png'},
+    {id: 'charkiln', name: 'Charkiln', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Charkiln-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/05/Charkiln-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/92/Charkiln-Gamma-model.png'},
+    {id: 'charonyx', name: 'Charonyx', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5a/Charonyx-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/07/Charonyx-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Charonyx-Gamma-model.png'},
+    {id: 'chartiki', name: 'Chartiki', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/15/Chartiki-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Chartiki-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Chartiki-Gamma-model.png'},
+    {id: 'chienta', name: 'Chienta', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ce/Chienta-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Chienta-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/36/Chienta-Gamma-model.png'},
+    {id: 'chocolotl', name: 'Chocolotl', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/01/Chocolotl-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Chocolotl-Alpha-model.png'},
+    {id: 'chompactor', name: 'Chompactor', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/24/Chompactor-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8f/Chompactor-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d9/Chompactor-Gamma-model.png'},
+    {id: 'choochew', name: 'Choochew', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6a/Choochew-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e0/Choochew-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8c/Choochew-Gamma-model.png'},
+    {id: 'chrysite', name: 'Chrysite', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Chrysite-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b8/Chrysite-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Chrysite-Gamma-model.png'},
+    {id: 'cicalute', name: 'Cicalute', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/94/Cicalute-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Cicalute-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e9/Cicalute-Gamma-model.png'},
+    {id: 'cinnaboo', name: 'Cinnaboo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Cinnaboo-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2c/Cinnaboo-M-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/74/Cinnaboo-M-Gamma-model.png'},
+    {id: 'cinnogre', name: 'Cinnogre', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e3/Cinnogre-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/22/Cinnogre-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Cinnogre-Gamma-model.png'},
+    {id: 'clerimel', name: 'Clerimel', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/19/Clerimel-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4b/Clerimel-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/07/Clerimel-Gamma-model.png'},
+    {id: 'clionae', name: 'Clionae', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/02/Clionae-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Clionae-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/12/Clionae-Gamma-model.png'},
+    {id: 'coagulex', name: 'Coagulex', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/77/Coagulex-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1c/Coagulex-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/34/Coagulex-Gamma-model.png'},
+    {id: 'cocoonyx', name: 'Cocoonyx', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/10/Cocoonyx-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/38/Cocoonyx-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Cocoonyx-Gamma-model.png'},
+    {id: 'colossotrops', name: 'Colossotrops', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Colossotrops-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Colossotrops-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/58/Colossotrops-Gamma-model.png'},
+    {id: 'concredon', name: 'Concredon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/18/Concredon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cf/Concredon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/eb/Concredon-Gamma-model.png'},
+    {id: 'coonucopia', name: 'Coonucopia', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ec/Coonucopia-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8c/Coonucopia-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ac/Coonucopia-Gamma-model.png'},
+    {id: 'copling', name: 'Copling', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Copling-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/14/Copling-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f2/Copling-Gamma-model.png'},
+    {id: 'copperage', name: 'Copperage', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Copperage-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/29/Copperage-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0d/Copperage-Gamma-model.png'},
+    {id: 'cosmeleon', name: 'Cosmeleon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Cosmeleon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/68/Cosmeleon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Cosmeleon-Gamma-model.png'},
+    {id: 'cosmiore', name: 'Cosmiore', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3a/Cosmiore-Cracked-White-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Cosmiore-Cracked-White-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2d/Cosmiore-Cracked-White-Gamma-model.png'},
+    {id: 'crabtana', name: 'Crabtana', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Crabtana-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/41/Crabtana-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/27/Crabtana-Gamma-model.png'},
+    {id: 'crabushi', name: 'Crabushi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/13/Crabushi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1e/Crabushi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3f/Crabushi-Gamma-model.png'},
+    {id: 'crawlley', name: 'Crawlley', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c2/Crawlley-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Crawlley-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f4/Crawlley-Gamma-model.png'},
+    {id: 'craytal', name: 'Craytal', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Craytal-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/81/Craytal-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8d/Craytal-Gamma-model.png'},
+    {id: 'cryocub', name: 'Cryocub', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f8/Cryocub-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/da/Cryocub-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Cryocub-Gamma-model.png'},
+    {id: 'cubali', name: 'Cubali', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Cubali-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/31/Cubali-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/61/Cubali-Gamma-model.png'},
+    {id: 'cubscoot', name: 'Cubscoot', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/66/Cubscoot-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e3/Cubscoot-Gamma-model.png'},
+    {id: 'culiosaur', name: 'Culiosaur', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Culiosaur-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/41/Culiosaur-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Culiosaur-Gamma-model.png'},
+    {id: 'culstrum', name: 'Culstrum', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b6/Culstrum-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/18/Culstrum-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Culstrum-Gamma-model.png'},
+    {id: 'cupoink', name: 'Cupoink', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e9/Cupoink-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/51/Cupoink-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Cupoink-Gamma-model.png'},
+    {id: 'curccul', name: 'Curccul', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0f/Curccul-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/17/Curccul-Alpha-model.png'},
+    {id: 'cynamoth', name: 'Cynamoth', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Cynamoth-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Cynamoth-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3e/Cynamoth-Gamma-model.png'},
+    {id: 'dainuki', name: 'Dainuki', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Dainuki-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e4/Dainuki-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6b/Dainuki-Gamma-model.png'},
+    {id: 'dakuda', name: 'Dakuda', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Dakuda-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/94/Dakuda-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f8/Dakuda-Gamma-model.png'},
+    {id: 'dandylil', name: 'Dandylil', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/ff/Dandylil-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Dandylil-Gamma-model.png'},
+    {id: 'deludrix', name: 'Deludrix', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/eb/Deludrix-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cd/Deludrix-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/29/Deludrix-Gamma-model.png'},
+    {id: 'dimpire', name: 'Dimpire', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/13/Dimpire-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/35/Dimpire-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/18/Dimpire-Gamma-model.png'},
+    {id: 'dobo', name: 'Dobo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/00/Dobo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7c/Dobo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/26/Dobo-Gamma-model.png'},
+    {id: 'dokan', name: 'Dokan', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c1/Dokan-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/81/Dokan-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/78/Dokan-Gamma-model.png'},
+    {id: 'dokumori', name: 'Dokumori', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/83/Dokumori-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4f/Dokumori-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e3/Dokumori-Gamma-model.png'},
+    {id: 'doreggo', name: 'Doreggo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/82/Doreggo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/63/Doreggo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Doreggo-Gamma-model.png'},
+    {id: 'dorogo', name: 'Dorogo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a6/Dorogo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1a/Dorogo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Dorogo-Gamma-model.png'},
+    {id: 'dractus', name: 'Dractus', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/75/Dractus-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Dractus-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4b/Dractus-Gamma-model.png'},
+    {id: 'dreggodyne', name: 'Dreggodyne', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8c/Dreggodyne-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Dreggodyne-2025-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3d/Dreggodyne-Gamma-model.png'},
+    {id: 'dripple', name: 'Dripple', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/09/Dripple-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ac/Dripple-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Dripple-Gamma-model.png'},
+    {id: 'duskit', name: 'Duskit', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Duskit-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cc/Duskit-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Duskit-Gamma-model.png'},
+    {id: 'dyeborg', name: 'Dyeborg', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Dyeborg-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b1/Dyeborg-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/70/Dyeborg-Gamma-model.png'},
+    {id: 'eaglit', name: 'Eaglit', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a5/Eaglit-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/33/Eaglit-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/04/Eaglit-Gamma-model.png'},
+    {id: 'eagrim', name: 'Eagrim', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c5/Eagrim-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2d/Eagrim-Alpha-model.png'},
+    {id: 'eidohusk', name: 'Eidohusk', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0a/Eidohusk-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ad/Eidohusk-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Eidohusk-Gamma-model.png'},
+    {id: 'eleguana', name: 'Eleguana', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Eleguana-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/be/Eleguana-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/63/Eleguana-Gamma-model.png'},
+    {id: 'elephage', name: 'Elephage', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Elephage-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Elephage-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0a/Elephage-Gamma-model.png'},
+    {id: 'embit', name: 'Embit', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1c/Embit-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a7/Embit-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1d/Embit-Gamma-model.png'},
+    {id: 'embryx', name: 'Embryx', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Embryx-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/92/Embryx-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Embryx-Gamma-model.png'},
+    {id: 'erspring', name: 'Erspring', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b6/Erspring-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/91/Erspring-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a9/Erspring-Gamma-model.png'},
+    {id: 'eruptidon', name: 'Eruptidon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f4/Eruptidon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/95/Eruptidon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Eruptidon-Gamma-model.png'},
+    {id: 'escargrow', name: 'Escargrow', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/35/Escargrow-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Escargrow-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Escargrow-Gamma-model.png'},
+    {id: 'esperae', name: 'Esperae', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c4/Esperae-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Esperae-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ef/Esperae-Gamma-model.png'},
+    {id: 'eyebrella', name: 'Eyebrella', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Eyebrella-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ac/Eyebrella-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9e/Eyebrella-Gamma-model.png'},
+    {id: 'falkyrie', name: 'Falkyrie', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/09/Falkyrie-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/eb/Falkyrie-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2f/Falkyrie-Gamma-model.png'},
+    {id: 'felver', name: 'Felver', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/01/Felver-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Felver-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/21/Felver-Gamma-model.png'},
+    {id: 'fenreign', name: 'Fenreign', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a6/Fenreign-Metal-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e4/Fenreign-Metal-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/26/Fenreign-Gamma-model.png'},
+    {id: 'fentern', name: 'Fentern', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/15/Fentern-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Fentern-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3f/Fentern-Gamma-model.png'},
+    {id: 'festifir', name: 'Festifir', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4d/Festifir-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bf/Festifir-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4b/Festifir-Gamma-model.png'},
+    {id: 'fevine', name: 'Fevine', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/61/Fevine-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/71/Fevine-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6e/Fevine-Gamma-model.png'},
+    {id: 'fiscarna', name: 'Fiscarna', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Fiscarna-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Fiscarna-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a6/Fiscarna-Gamma-model.png'},
+    {id: 'florant', name: 'Florant', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Florant-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f0/Florant-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a2/Florant-Gamma-model.png'},
+    {id: 'fowlgur', name: 'Fowlgur', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3f/Fowlgur-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9a/Fowlgur-Alpha-model.png'},
+    {id: 'frigicrest', name: 'Frigicrest', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6b/Frigicrest-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fd/Frigicrest-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3e/Frigicrest-Gamma-model.png'},
+    {id: 'frutress', name: 'Frutress', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f1/Frutress-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/ff/Frutress-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Frutress-Gamma-model.png'},
+    {id: 'fulgurath', name: 'Fulgurath', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/31/Fulgurath-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e2/Fulgurath-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/68/Fulgurath-Gamma-model.png'},
+    {id: 'gajahra', name: 'Gajahra', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3a/Gajahra-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9a/Gajahra-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Gajahra-Gamma-model.png'},
+    {id: 'ganderveil', name: 'Ganderveil', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7e/Ganderveil-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ce/Ganderveil-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Ganderveil-Gamma-model.png'},
+    {id: 'garbantis', name: 'Garbantis', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a7/Garbantis-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Garbantis-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Garbantis-Gamma-model.png'},
+    {id: 'gardrone', name: 'Gardrone', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Gardrone-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f3/Gardrone-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4d/Gardrone-Gamma-model.png'},
+    {id: 'gargolem', name: 'Gargolem', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/09/Gargolem-Base-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8a/Gargolem-Base-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Gargolem-Base-Gamma-model.png'},
+    {id: 'garlash', name: 'Garlash', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/05/Garlash-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0f/Garlash-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Garlash-Gamma-model.png'},
+    {id: 'gastroak', name: 'Gastroak', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/44/Gastroak-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b7/Gastroak-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7e/Gastroak-Gamma-model.png'},
+    {id: 'geklow', name: 'Geklow', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/07/Geklow-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Geklow-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Geklow-Gamma-model.png'},
+    {id: 'geksplode', name: 'Geksplode', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b3/Geksplode-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/56/Geksplode-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Geksplode-Gamma-model.png'},
+    {id: 'glacadia', name: 'Glacadia', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ee/Glacadia-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Glacadia-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/04/Glacadia-Gamma-model.png'},
+    {id: 'glintera', name: 'Glintera', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Glintera-Dark-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/66/Glintera-Dark-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Glintera-Dark-Gamma-model.png'},
+    {id: 'gobbidemic', name: 'Gobbidemic', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8f/Gobbidemic-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8e/Gobbidemic-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/31/Gobbidemic-Gamma-model.png'},
+    {id: 'goppie', name: 'Goppie', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/16/Goppie-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5a/Goppie-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/78/Goppie-Gamma-model.png'},
+    {id: 'gorgamat', name: 'Gorgamat', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Gorgamat-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3d/Gorgamat-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/ff/Gorgamat-Gamma-model.png'},
+    {id: 'goswing', name: 'Goswing', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/de/Goswing-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ca/Goswing-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/66/Goswing-Gamma-model.png'},
+    {id: 'grievestone', name: 'Grievestone', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/35/Grievestone-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0c/Grievestone-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Grievestone-Gamma-model.png'},
+    {id: 'grimmick', name: 'Grimmick', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d1/Grimmick-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/58/Grimmick-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4f/Grimmick-Gamma-model.png'},
+    {id: 'grimyuline', name: 'Grimyuline', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Grimyuline-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ca/Grimyuline-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/77/Grimyuline-Gamma-model.png'},
+    {id: 'grizurus', name: 'Grizurus', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2c/Grizurus-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Grizurus-Alpha-model.png'},
+    {id: 'grizzol', name: 'Grizzol', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3f/Grizzol-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/03/Grizzol-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/57/Grizzol-Gamma-model.png'},
+    {id: 'grubby', name: 'Grubby', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/46/Grubby-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/33/Grubby-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/29/Grubby-Gamma-model.png'},
+    {id: 'gumpod', name: 'Gumpod', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fc/Gumpod-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d6/Gumpod-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/56/Gumpod-Gamma-model.png'},
+    {id: 'gwurm', name: 'Gwurm', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Gwurm-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ee/Gwurm-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Gwurm-Gamma-model.png'},
+    {id: 'halvantic', name: 'Halvantic', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/72/Halvantic-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Halvantic-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3c/Halvantic-Gamma-model.png'},
+    {id: 'harvesect', name: 'Harvesect', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/12/Harvesect-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Harvesect-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/07/Harvesect-Gamma-model.png'},
+    {id: 'helmant', name: 'Helmant', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Helmant-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Helmant-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d0/Helmant-Gamma-model.png'},
+    {id: 'himbrr', name: 'Himbrr', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3f/Himbrr-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Himbrr-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Himbrr-Gamma-model.png'},
+    {id: 'hoganosh', name: 'Hoganosh', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Hoganosh-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/94/Hoganosh-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d7/Hoganosh-Gamma-model.png'},
+    {id: 'hollibunch', name: 'Hollibunch', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/16/Hollibunch-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/10/Hollibunch-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Hollibunch-Gamma-model.png'},
+    {id: 'humby', name: 'Humby', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6a/Humby-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fb/Humby-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Humby-Gamma-model.png'},
+    {id: 'hunder', name: 'Hunder', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cb/Hunder-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/eb/Hunder-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9c/Hunder-Gamma-model.png'},
+    {id: 'hydrini', name: 'Hydrini', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c5/Hydrini-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Hydrini-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Hydrini-Gamma-model.png'},
+    {id: 'hydrolen', name: 'Hydrolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Hydrolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/99/Hydrolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2f/Hydrolen-Gamma-model.png'},
+    {id: 'icigool', name: 'Icigool', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d8/Icigool-Black-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/23/Icigool-Black-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/22/Icigool-Black-Gamma-model.png'},
+    {id: 'igneol', name: 'Igneol', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Igneol-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5b/Igneol-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/99/Igneol-Gamma-model.png'},
+    {id: 'ignigrub', name: 'Ignigrub', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c9/Ignigrub-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cf/Ignigrub-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Ignigrub-Gamma-model.png'},
+    {id: 'ikazune', name: 'Ikazune', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Ikazune-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/ba/Ikazune-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Ikazune-Gamma-model.png'},
+    {id: 'imperior', name: 'Imperior', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3c/Imperior-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5d/Imperior-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e0/Imperior-Gamma-model.png'},
+    {id: 'impkin', name: 'Impkin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5e/Impkin-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Impkin-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/89/Impkin-Gamma-model.png'},
+    {id: 'infaella', name: 'Infaella', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/95/Infaella-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cd/Infaella-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Infaella-Gamma-model.png'},
+    {id: 'infernix', name: 'Infernix', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7b/Infernix-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5d/Infernix-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1d/Infernix-Gamma-model.png'},
+    {id: 'jellusa', name: 'Jellusa', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Jellusa-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Jellusa-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/60/Jellusa-Gamma-model.png'},
+    {id: 'jimby', name: 'Jimby', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Jimby-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Jimby-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/14/Jimby-Gamma-model.png'},
+    {id: 'joltooth', name: 'Joltooth', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Joltooth-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4b/Joltooth-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/42/Joltooth-Gamma-model.png'},
+    {id: 'kabunga', name: 'Kabunga', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/26/Kabunga-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Kabunga-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Kabunga-Gamma-model.png'},
+    {id: 'kanibo', name: 'Kanibo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8d/Kanibo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Kanibo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Kanibo-Gamma-model.png'},
+    {id: 'kanki', name: 'Kanki', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a1/Kanki-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6b/Kanki-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3d/Kanki-Gamma-model.png'},
+    {id: 'kayappa', name: 'Kayappa', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a3/Kayappa-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e3/Kayappa-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Kayappa-Gamma-model.png'},
+    {id: 'kayute', name: 'Kayute', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a9/Kayute-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ce/Kayute-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Kayute-Gamma-model.png'},
+    {id: 'kelpos', name: 'Kelpos', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7b/Kelpos-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/19/Kelpos-Gamma-model.png'},
+    {id: 'kirolen', name: 'Kirolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c0/Kirolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9d/Kirolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c4/Kirolen-Gamma-model.png'},
+    {id: 'kittone', name: 'Kittone', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b9/Kittone-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Kittone-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0f/Kittone-Gamma-model.png'},
+    {id: 'kleptyke', name: 'Kleptyke', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/93/Kleptyke-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Kleptyke-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e1/Kleptyke-Gamma-model.png'},
+    {id: 'kolipeep', name: 'Kolipeep', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d8/Kolipeep-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ef/Kolipeep-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/20/Kolipeep-Gamma-model.png'},
+    {id: 'koz-mech', name: 'Koz-Mech', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/46/Koz-Mech-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/13/Koz-Mech-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Koz-Mech-Gamma-model.png'},
+    {id: 'koz-moh', name: 'Koz-Moh', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/52/Koz-Moh-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a6/Koz-Moh-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Koz-Moh-Gamma-model.png'},
+    {id: 'krakaloa', name: 'Krakaloa', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3c/Krakaloa-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Krakaloa-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/41/Krakaloa-Gamma-model.png'},
+    {id: 'kramboss', name: 'Kramboss', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/05/Kramboss-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Kramboss-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fa/Kramboss-Gamma-model.png'},
+    {id: 'krystallion', name: 'Krystallion', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/99/Krystallion-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/61/Krystallion-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/60/Krystallion-Gamma-model.png'},
+    {id: 'kumiro', name: 'Kumiro', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/71/Kumiro-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e8/Kumiro-Gamma-model.png'},
+    {id: 'kyeggo', name: 'Kyeggo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5e/Kyeggo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7b/Kyeggo-2025-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d5/Kyeggo-Gamma-model.png'},
+    {id: 'kyogo', name: 'Kyogo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cd/Kyogo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Kyogo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d9/Kyogo-Gamma-model.png'},
+    {id: 'lampurge', name: 'Lampurge', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f1/Lampurge-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b3/Lampurge-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8e/Lampurge-Gamma-model.png'},
+    {id: 'lantorch', name: 'Lantorch', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Lantorch-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/89/Lantorch-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3c/Lantorch-Gamma-model.png'},
+    {id: 'lantot', name: 'Lantot', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Lantot-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fb/Lantot-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/72/Lantot-Gamma-model.png'},
+    {id: 'laphyra', name: 'Laphyra', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/73/Laphyra-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9e/Laphyra-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9a/Laphyra-Gamma-model.png'},
+    {id: 'larvoll', name: 'Larvoll', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/12/Larvoll-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fd/Larvoll-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/23/Larvoll-Gamma-model.png'},
+    {id: 'leopaw', name: 'Leopaw', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b4/Leopaw-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0d/Leopaw-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Leopaw-Gamma-model.png'},
+    {id: 'leshent', name: 'Leshent', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Leshent-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0d/Leshent-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2f/Leshent-Gamma-model.png'},
+    {id: 'leviatross', name: 'Leviatross', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Leviatross-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3d/Leviatross-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6a/Leviatross-Gamma-model.png'},
+    {id: 'lissen', name: 'Lissen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/30/Lissen-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a5/Lissen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1d/Lissen-Gamma-model.png'},
+    {id: 'llamba', name: 'Llamba', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/60/Llamba-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/56/Llamba-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/38/Llamba-Gamma-model.png'},
+    {id: 'loomala', name: 'Loomala', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/40/Loomala-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7a/Loomala-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Loomala-Gamma-model.png'},
+    {id: 'lumello', name: 'Lumello', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a2/Lumello-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Lumello-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Lumello-Gamma-model.png'},
+    {id: 'lumica', name: 'Lumica', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Lumica-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8a/Lumica-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ef/Lumica-Gamma-model.png'},
+    {id: 'luminami', name: 'Luminami', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Luminami-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a9/Luminami-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0c/Luminami-Gamma-model.png'},
+    {id: 'luxoar', name: 'Luxoar', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/37/Luxoar-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a8/Luxoar-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Luxoar-Gamma-model.png'},
+    {id: 'lyricat', name: 'Lyricat', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9e/Lyricat-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3a/Lyricat-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Lyricat-Gamma-model.png'},
+    {id: 'makame', name: 'Makame', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/71/Makame-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Makame-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Makame-Gamma-model.png'},
+    {id: 'makoro', name: 'Makoro', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f6/Makoro-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/66/Makoro-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/85/Makoro-Gamma-model.png'},
+    {id: 'malevowax', name: 'Malevowax', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/16/Malevowax-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Malevowax-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/49/Malevowax-Gamma-model.png'},
+    {id: 'mawamurk', name: 'Mawamurk', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a3/Mawamurk-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/64/Mawamurk-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/11/Mawamurk-Gamma-model.png'},
+    {id: 'meditoad', name: 'Meditoad', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2a/Meditoad-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/70/Meditoad-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/37/Meditoad-Gamma-model.png'},
+    {id: 'metronette', name: 'Metronette', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Metronette-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8d/Metronette-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Metronette-Gamma-model.png'},
+    {id: 'milgoo', name: 'Milgoo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Milgoo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Milgoo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Milgoo-Gamma-model.png'},
+    {id: 'mimask', name: 'Mimask', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/58/Mimask-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0b/Mimask-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/52/Mimask-Gamma-model.png'},
+    {id: 'minink', name: 'Minink', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c3/Minink-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f7/Minink-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8f/Minink-Gamma-model.png'},
+    {id: 'mirraith', name: 'Mirraith', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/20/Mirraith-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Mirraith-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Mirraith-Gamma-model.png'},
+    {id: 'mirrami', name: 'Mirrami', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Mirrami-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1a/Mirrami-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/82/Mirrami-Gamma-model.png'},
+    {id: 'mistlebud', name: 'Mistlebud', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a3/Mistlebud-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b1/Mistlebud-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/83/Mistlebud-Gamma-model.png'},
+    {id: 'mootune', name: 'Mootune', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Mootune-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/01/Mootune-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/38/Mootune-Gamma-model.png'},
+    {id: 'moreel', name: 'Moreel', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3b/Moreel-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2f/Moreel-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e1/Moreel-Gamma-model.png'},
+    {id: 'morphezu', name: 'Morphezu', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/99/Morphezu-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Morphezu-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Morphezu-Gamma-model.png'},
+    {id: 'mudmelo', name: 'Mudmelo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b0/Mudmelo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Mudmelo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ca/Mudmelo-Gamma-model.png'},
+    {id: 'munchweel', name: 'Munchweel', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/da/Munchweel-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ce/Munchweel-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0b/Munchweel-Gamma-model.png'},
+    {id: 'mutagon', name: 'Mutagon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/38/Mutagon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c3/Mutagon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Mutagon-Gamma-model.png'},
+    {id: 'naukout', name: 'Naukout', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a5/Naukout-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2a/Naukout-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Naukout-Gamma-model.png'},
+    {id: 'nautillect', name: 'Nautillect', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Nautillect-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/da/Nautillect-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7e/Nautillect-Gamma-model.png'},
+    {id: 'nautling', name: 'Nautling', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e8/Nautling-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/02/Nautling-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/70/Nautling-Gamma-model.png'},
+    {id: 'navilite', name: 'Navilite', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Navilite-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/49/Navilite-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bf/Navilite-Gamma-model.png'},
+    {id: 'nevermare', name: 'Nevermare', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Nevermare-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ac/Nevermare-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b6/Nevermare-Gamma-model.png'},
+    {id: 'nitroad', name: 'Nitroad', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4d/Nitroad-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/86/Nitroad-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Nitroad-Gamma-model.png'},
+    {id: 'noctulite', name: 'Noctulite', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/51/Noctulite-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e8/Noctulite-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Noctulite-Gamma-model.png'},
+    {id: 'nostroll', name: 'Nostroll', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f7/Nostroll-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e7/Nostroll-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Nostroll-Gamma-model.png'},
+    {id: 'novadeaus', name: 'Novadeaus', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e4/Novadeaus-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Novadeaus-AlphaGlacadia-AlphaArceros-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Novadeaus-GammaGlacadia-GammaArceros-model.png'},
+    {id: 'nukichi', name: 'Nukichi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/67/Nukichi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Nukichi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2a/Nukichi-Gamma-model.png'},
+    {id: 'nymaurae', name: 'Nymaurae', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/13/Nymaurae-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Nymaurae-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Nymaurae-Gamma-model.png'},
+    {id: 'nymesis', name: 'Nymesis', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/74/Nymesis-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Nymesis-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/20/Nymesis-Gamma-model.png'},
+    {id: 'nymvolt', name: 'Nymvolt', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Nymvolt-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/00/Nymvolt-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/22/Nymvolt-Gamma-model.png'},
+    {id: 'obelost', name: 'Obelost', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cf/Obelost-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Obelost-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7c/Obelost-Gamma-model.png'},
+    {id: 'obsidrugon', name: 'Obsidrugon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f8/Obsidrugon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/63/Obsidrugon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Obsidrugon-Gamma-model.png'},
+    {id: 'odasho', name: 'Odasho', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b9/Odasho-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a7/Odasho-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e0/Odasho-Gamma-model.png'},
+    {id: 'odoyaga', name: 'Odoyaga', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Odoyaga-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bc/Odoyaga-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/74/Odoyaga-Gamma-model.png'},
+    {id: 'ohmbolt', name: 'Ohmbolt', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cc/Ohmbolt-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/17/Ohmbolt-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fa/Ohmbolt-Gamma-model.png'},
+    {id: 'ohni-on', name: 'Ohni-On', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Ohni-On-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Ohni-On-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Ohni-On-Gamma-model.png'},
+    {id: 'operaptor', name: 'Operaptor', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a3/Operaptor-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/17/Operaptor-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Operaptor-Gamma-model.png'},
+    {id: 'oxidrake', name: 'Oxidrake', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Oxidrake-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/19/Oxidrake-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Oxidrake-Gamma-model.png'},
+    {id: 'parasoul', name: 'Parasoul', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/03/Parasoul-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Parasoul-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/30/Parasoul-Gamma-model.png'},
+    {id: 'paratweet', name: 'Paratweet', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Paratweet-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/91/Paratweet-Alpha-model.png/revision/latest?cb=20261020165316', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Paratweet-Gamma-model.png'},
+    {id: 'penguard', name: 'Penguard', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cf/Penguard-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/22/Penguard-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/22/Penguard-Gamma-model.png'},
+    {id: 'phagenaut', name: 'Phagenaut', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c1/Phagenaut-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Phagenaut-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Phagenaut-Gamma-model.png'},
+    {id: 'phancub', name: 'Phancub', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/98/Phancub-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/81/Phancub-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/54/Phancub-Gamma-model.png'},
+    {id: 'pharoglyph', name: 'Pharoglyph', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/57/Pharoglyph-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/02/Pharoglyph-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/33/Pharoglyph-Gamma-model.png'},
+    {id: 'piccolio', name: 'Piccolio', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7a/Piccolio-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1c/Piccolio-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/28/Piccolio-Gamma-model.png'},
+    {id: 'pikbug', name: 'Pikbug', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b2/Pikbug-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5b/Pikbug-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Pikbug-Gamma-model.png'},
+    {id: 'pipsee', name: 'Pipsee', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3c/Pipsee-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Pipsee-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e0/Pipsee-Gamma-model.png'},
+    {id: 'plasmite', name: 'Plasmite', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Plasmite-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Plasmite-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Plasmite-Gamma-model.png'},
+    {id: 'plasmoth', name: 'Plasmoth', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e7/Plasmoth-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/83/Plasmoth-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dd/Plasmoth-Gamma-model.png'},
+    {id: 'polypi', name: 'Polypi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/38/Polypi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Polypi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d8/Polypi-Gamma-model.png'},
+    {id: 'pompamol', name: 'Pompamol', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/95/Pompamol-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/51/Pompamol-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Pompamol-Gamma-model.png'},
+    {id: 'ponite', name: 'Ponite', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Ponite-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/36/Ponite-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/18/Ponite-Gamma-model.png'},
+    {id: 'poochrol', name: 'Poochrol', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b2/Poochrol-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Poochrol-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Poochrol-Gamma-model.png'},
+    {id: 'prawnsu', name: 'Prawnsu', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/73/Prawnsu-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f1/Prawnsu-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/37/Prawnsu-Gamma-model.png'},
+    {id: 'propae', name: 'Propae', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/89/Propae-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/92/Propae-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0c/Propae-Gamma-model.png'},
+    {id: 'protogon', name: 'Protogon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/48/Protogon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0c/Protogon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Protogon-Gamma-model.png'},
+    {id: 'psygris', name: 'Psygris', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Psygris-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Psygris-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9a/Psygris-Gamma-model.png'},
+    {id: 'pubble', name: 'Pubble', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Pubble-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Pubble-Alpha-model.png'},
+    {id: 'puppear', name: 'Puppear', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/68/Puppear-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Puppear-Alpha-model.png'},
+    {id: 'pwuff', name: 'Pwuff', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0a/Pwuff-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5b/Pwuff-Alpha-model.PNG', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/da/Pwuff-Gamma-model.png'},
+    {id: 'pyder', name: 'Pyder', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/be/Pyder-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Pyder-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d1/Pyder-Gamma-model.png'},
+    {id: 'pyke', name: 'Pyke', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/be/Pyke-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ee/Pyke-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Pyke-Gamma-model.png'},
+    {id: 'pyramind', name: 'Pyramind', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Pyramind-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8a/Pyramind-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Pyramind-Gamma-model.png'},
+    {id: 'pyrolen', name: 'Pyrolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/61/Pyrolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Pyrolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Pyrolen-Gamma-model.png'},
+    {id: 'rabburn', name: 'Rabburn', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Rabburn-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/23/Rabburn-Alpha-model.PNG', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Rabburn-Gamma-model.png'},
+    {id: 'radiarc', name: 'Radiarc', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e7/Radiarc-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/55/Radiarc-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1c/Radiarc-Gamma-model.png'},
+    {id: 'ragoon', name: 'Ragoon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e9/Ragoon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Ragoon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Ragoon-Gamma-model.png'},
+    {id: 'rakrawla', name: 'Rakrawla', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/15/Rakrawla-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f6/Rakrawla-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Rakrawla-Gamma-model.png'},
+    {id: 'rancidor', name: 'Rancidor', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0c/Rancidor-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Rancidor-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3b/Rancidor-Gamma-model.png'},
+    {id: 'regaliant', name: 'Regaliant', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/72/Regaliant-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6c/Regaliant-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8b/Regaliant-Gamma-model.png'},
+    {id: 'reptide', name: 'Reptide', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e6/Reptide-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6c/Reptide-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b7/Reptide-Gamma-model.png'},
+    {id: 'revenine', name: 'Revenine', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Revenine-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f9/Revenine-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/86/Revenine-Gamma-model.png'},
+    {id: 'samarine', name: 'Samarine', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0c/Samarine-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Samarine-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Samarine-Gamma-model.png'},
+    {id: 'scorb', name: 'Scorb', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Scorb-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f9/Scorb-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bd/Scorb-Gamma-model.png'},
+    {id: 'searknight', name: 'Searknight', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/63/Searknight-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Searknight-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Searknight-Gamma-model.png'},
+    {id: 'sedimars', name: 'Sedimars', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8c/Sedimars-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1c/Sedimars-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Sedimars-Gamma-model.png'},
+    {id: 'seedrake', name: 'Seedrake', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2d/Seedrake-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Seedrake-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Seedrake-Gamma-model.png'},
+    {id: 'sharpod', name: 'Sharpod', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8e/Sharpod-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/75/Sharpod-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Sharpod-Gamma-model.png'},
+    {id: 'shawchi', name: 'Shawchi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a2/Shawchi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c2/Shawchi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/73/Shawchi-Gamma-model.png'},
+    {id: 'sherbot', name: 'Sherbot', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b6/Sherbot-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a5/Sherbot-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0f/Sherbot-Gamma-model.png'},
+    {id: 'shrimposte', name: 'Shrimposte', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b9/Shrimposte-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Shrimposte-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9c/Shrimposte-Gamma-model.png'},
+    {id: 'sigleo', name: 'Sigleo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f7/Sigleo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/07/Sigleo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1f/Sigleo-Gamma-model.png'},
+    {id: 'silegant', name: 'Silegant', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/55/Silegant-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/aa/Silegant-M-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Silegant-M-Gamma-model.png'},
+    {id: 'singeel', name: 'Singeel', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Singeel-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/64/Singeel-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Singeel-Gamma-model.png'},
+    {id: 'skampi', name: 'Skampi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/77/Skampi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6e/Skampi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/76/Skampi-Gamma-model.png'},
+    {id: 'skelic', name: 'Skelic', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f0/Skelic-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3b/Skelic-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Skelic-Gamma-model.png'},
+    {id: 'skilava', name: 'Skilava', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Skilava-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8c/Skilava-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Skilava-Gamma-model.png'},
+    {id: 'skirmapod', name: 'Skirmapod', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/89/Skirmapod-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5c/Skirmapod-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/99/Skirmapod-Gamma-model.png'},
+    {id: 'slivyce', name: 'Slivyce', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cd/Slivyce-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Slivyce-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Slivyce-Gamma-model.png'},
+    {id: 'slugling', name: 'Slugling', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6a/Slugling-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a7/Slugling-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/24/Slugling-Gamma-model.png'},
+    {id: 'slugoona', name: 'Slugoona', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Slugoona-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d8/Slugoona-Gamma-model.png'},
+    {id: 'smoal', name: 'Smoal', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/81/Smoal-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/80/Smoal-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/df/Smoal-Gamma-model.png'},
+    {id: 'smorasaur', name: 'Smorasaur', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c5/Smorasaur-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9c/Smorasaur-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/45/Smorasaur-Gamma-model.png'},
+    {id: 'snagoop', name: 'Snagoop', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/90/Snagoop-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e7/Snagoop-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/69/Snagoop-Gamma-model.png'},
+    {id: 'snagull', name: 'Snagull', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Snagull-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/41/Snagull-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2d/Snagull-Gamma-model.png'},
+    {id: 'snagulp', name: 'Snagulp', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/05/Snagulp-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bb/Snagulp-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9c/Snagulp-Gamma-model.png'},
+    {id: 'snapr', name: 'Snapr', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Snapr-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Snapr-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c0/Snapr-Gamma-model.png'},
+    {id: 'snicle', name: 'Snicle', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/42/Snicle-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Snicle-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d0/Snicle-Gamma-model.png'},
+    {id: 'snifflin', name: 'Snifflin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Snifflin-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Snifflin-Gamma-model.png'},
+    {id: 'snocub', name: 'Snocub', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/82/Snocub-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3f/Snocub-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c2/Snocub-Gamma-model.png'},
+    {id: 'snowki', name: 'Snowki', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Snowki-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Snowki-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7f/Snowki-Gamma-model.png'},
+    {id: 'snowl', name: 'Snowl', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bc/Snowl-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4d/Snowl-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c0/Snowl-Gamma-model.png'},
+    {id: 'snugguin', name: 'Snugguin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c0/Snugguin-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Snugguin-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Snugguin-Gamma-model.png'},
+    {id: 'solnecta', name: 'Solnecta', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a8/Solnecta-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e6/Solnecta-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Solnecta-Gamma-model.png'},
+    {id: 'somata', name: 'Somata', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/90/Somata-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7f/Somata-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Somata-Gamma-model.png'},
+    {id: 'spinder', name: 'Spinder', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ec/Spinder-M-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/dc/Spinder-M-Gamma-model.png'},
+    {id: 'spinette', name: 'Spinette', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Spinette-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d0/Spinette-M-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ad/Spinette-M-Gamma-model.png'},
+    {id: 'spirivii', name: 'Spirivii', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0d/Spirivii-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/91/Spirivii-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a0/Spirivii-Gamma-model.png'},
+    {id: 'spirwix', name: 'Spirwix', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bd/Spirwix-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0f/Spirwix-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8f/Spirwix-Gamma-model.png'},
+    {id: 'spreezy', name: 'Spreezy', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d7/Spreezy-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f6/Spreezy-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9e/Spreezy-Gamma-model.png'},
+    {id: 'sprigna', name: 'Sprigna', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Sprigna-model.png'},
+    {id: 'stagnite', name: 'Stagnite', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e7/Stagnite-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/02/Stagnite-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9c/Stagnite-Gamma-model.png'},
+    {id: 'steekey', name: 'Steekey', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Steekey-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3e/Steekey-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Steekey-Gamma-model.png'},
+    {id: 'stozap', name: 'Stozap', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c6/Stozap-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5a/Stozap-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/57/Stozap-Gamma-model.png'},
+    {id: 'stratusoar', name: 'Stratusoar', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2b/Stratusoar-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fa/Stratusoar-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bd/Stratusoar-Gamma-model.png'},
+    {id: 'stricicle', name: 'Stricicle', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/18/Stricicle-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Stricicle-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Stricicle-Gamma-model.png'},
+    {id: 'sumobito', name: 'Sumobito', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/be/Sumobito-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e8/Sumobito-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bc/Sumobito-Gamma-model.png'},
+    {id: 'svelpup', name: 'Svelpup', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cb/Svelpup-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3b/Svelpup-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e3/Svelpup-Gamma-model.png'},
+    {id: 'swimp', name: 'Swimp', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/05/Swimp-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Swimp-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Swimp-Gamma-model.png'},
+    {id: 'swirelle', name: 'Swirelle', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Swirelle-Blueberry-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Swirelle-Blueberry-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/24/Swirelle-Blueberry-Gamma-model.png'},
+    {id: 'swishy', name: 'Swishy', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0a/Swishy-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c6/Swishy-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/20/Swishy-Gamma-model.png'},
+    {id: 'swolder', name: 'Swolder', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Swolder-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e2/Swolder-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/90/Swolder-Gamma-model.png'},
+    {id: 'sylphae', name: 'Sylphae', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0f/Sylphae-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/01/Sylphae-Gamma-model.png'},
+    {id: 'sylphairi', name: 'Sylphairi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Sylphairi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Sylphairi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d2/Sylphairi-Gamma-model.png'},
+    {id: 'sylphyr', name: 'Sylphyr', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6a/Sylphyr-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Sylphyr-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/46/Sylphyr-Gamma-model.png'},
+    {id: 'tadplode', name: 'Tadplode', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f6/Tadplode-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/55/Tadplode-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6e/Tadplode-Gamma-model.png'},
+    {id: 'tahtab', name: 'Tahtab', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6e/Tahtab-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Tahtab-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fe/Tahtab-Gamma-model.png'},
+    {id: 'taoshi', name: 'Taoshi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Taoshi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/27/Taoshi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a8/Taoshi-Gamma-model.png'},
+    {id: 'taoshinu', name: 'Taoshinu', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ca/Taoshinu-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/04/Taoshinu-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/51/Taoshinu-Gamma-model.png'},
+    {id: 'teridescent', name: 'Teridescent', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/39/Teridescent-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Teridescent-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0d/Teridescent-Gamma-model.png'},
+    {id: 'teripod', name: 'Teripod', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b2/Teripod-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2b/Teripod-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Teripod-Gamma-model.png'},
+    {id: 'terraclaw', name: 'Terraclaw', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/09/Terraclaw-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Terraclaw-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/55/Terraclaw-Gamma-model.png'},
+    {id: 'terracolt', name: 'Terracolt', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/57/Terracolt-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cb/Terracolt-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/65/Terracolt-Gamma-model.png'},
+    {id: 'terrafly', name: 'Terrafly', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/93/Terrafly-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d5/Terrafly-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e4/Terrafly-Gamma-model.png'},
+    {id: 'territi', name: 'Territi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ac/Territi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cd/Territi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/50/Territi-Gamma-model.png'},
+    {id: 'thawmin', name: 'Thawmin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/09/Thawmin-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Thawmin-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/88/Thawmin-Gamma-model.png'},
+    {id: 'tiklipse', name: 'Tiklipse', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d4/Tiklipse-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Tiklipse-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e7/Tiklipse-Gamma-model.png'},
+    {id: 'torprey', name: 'Torprey', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e2/Torprey-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/30/Torprey-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ee/Torprey-Gamma-model.png'},
+    {id: 'totemochi', name: 'Totemochi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Totemochi-Snowman-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/95/Totemochi-Snowman-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Totemochi-Snowman-Gamma-model.png'},
+    {id: 'trepodon', name: 'Trepodon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ab/Trepodon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Trepodon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/93/Trepodon-Gamma-model.png'},
+    {id: 'trilobit', name: 'Trilobit', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/67/Trilobit-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c0/Trilobit-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5f/Trilobit-Gamma-model.png'},
+    {id: 'trumbull', name: 'Trumbull', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Trumbull-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/86/Trumbull-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6b/Trumbull-Gamma-model.png'},
+    {id: 'tsukame', name: 'Tsukame', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/03/Tsukame-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a1/Tsukame-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4c/Tsukame-Gamma-model.png'},
+    {id: 'tundrolen', name: 'Tundrolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3a/Tundrolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9f/Tundrolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Tundrolen-Gamma-model.png'},
+    {id: 'twilat', name: 'Twilat', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cb/Twilat-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/29/Twilat-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f2/Twilat-Gamma-model.png'},
+    {id: 'twittle', name: 'Twittle', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d5/Twittle-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/92/Twittle-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/ba/Twittle-Gamma-model.png'},
+    {id: 'tyrecks', name: 'Tyrecks', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/21/Tyrecks-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8d/Tyrecks-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Tyrecks-Gamma-model.png'},
+    {id: 'umbrat', name: 'Umbrat', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Umbrat-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Umbrat-Alpha-model.PNG', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4f/Umbrat-Gamma-model.png'},
+    {id: 'ursnac', name: 'Ursnac', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/53/Ursnac-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/67/Ursnac-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e8/Ursnac-Gamma-model.png'},
+    {id: 'ursoul', name: 'Ursoul', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Ursoul-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cc/Ursoul-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b5/Ursoul-Gamma-model.png'},
+    {id: 'vambat', name: 'Vambat', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/79/Vambat-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0e/Vambat-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3b/Vambat-Gamma-model.png'},
+    {id: 'vari', name: 'Vari', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/9a/Vari-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f6/Vari-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c3/Vari-Gamma-model.png'},
+    {id: 'venile', name: 'Venile', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Venile-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/27/Venile-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Venile-Gamma-model.png'},
+    {id: 'venolen', name: 'Venolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8e/Venolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Venolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Venolen-Gamma-model.png'},
+    {id: 'ventacean', name: 'Ventacean', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5d/Ventacean-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e8/Ventacean-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Ventacean-Gamma-model.png'},
+    {id: 'verinosaur', name: 'Verinosaur', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ec/Verinosaur-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/30/Verinosaur-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/32/Verinosaur-Gamma-model.png'},
+    {id: 'verinox', name: 'Verinox', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6d/Verinox-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/77/Verinox-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c8/Verinox-Gamma-model.png'},
+    {id: 'vermador', name: 'Vermador', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8d/Vermador-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/27/Vermador-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7a/Vermador-Gamma-model.png'},
+    {id: 'vesperatu', name: 'Vesperatu', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/6e/Vesperatu-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d5/Vesperatu-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f4/Vesperatu-Gamma-model.png'},
+    {id: 'veylens', name: 'Veylens', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e9/Veylens-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f9/Veylens-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1b/Veylens-Gamma-model.png'},
+    {id: 'violana', name: 'Violana', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/68/Violana-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/82/Violana-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b8/Violana-Gamma-model.png'},
+    {id: 'vixumi', name: 'Vixumi', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/62/Vixumi-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/0b/Vixumi-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Vixumi-Gamma-model.png'},
+    {id: 'volkaloa', name: 'Volkaloa', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8d/Volkaloa-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/75/Volkaloa-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/16/Volkaloa-Gamma-model.png'},
+    {id: 'vollops', name: 'Vollops', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/43/Vollops-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Vollops-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ef/Vollops-Gamma-model.png'},
+    {id: 'volpup', name: 'Volpup', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/af/Volpup-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/c5/Volpup-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/47/Volpup-Gamma-model.png'},
+    {id: 'wabalisc', name: 'Wabalisc', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/76/Wabalisc-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7f/Wabalisc-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/09/Wabalisc-Gamma-model.png'},
+    {id: 'waka-laka', name: 'Waka-Laka', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b3/Waka-Laka-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4d/Waka-Laka-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/0/08/Waka-Laka-Gamma-model.png'},
+    {id: 'wassel', name: 'Wassel', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/51/Wassel-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Wassel-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/ba/Wassel-Gamma-model.png'},
+    {id: 'weaselin', name: 'Weaselin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/97/Weaselin-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/e5/Weaselin-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/3/3d/Weaselin-Gamma-model.png'},
+    {id: 'weevolt', name: 'Weevolt', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a3/Weevolt-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Weevolt-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/85/Weevolt-Gamma-model.png'},
+    {id: 'wendolen', name: 'Wendolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bd/Wendolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7b/Wendolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a5/Wendolen-Gamma-model.png'},
+    {id: 'whimpor', name: 'Whimpor', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/ce/Whimpor-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f0/Whimpor-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b1/Whimpor-Gamma-model.png'},
+    {id: 'whippledriff', name: 'Whippledriff', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b7/Whippledriff-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/9/96/Whippledriff-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bd/Whippledriff-Gamma-model.png'},
+    {id: 'whispup', name: 'Whispup', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ea/Whispup-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/de/Whispup-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/84/Whispup-Gamma-model.png'},
+    {id: 'wiki-wiki', name: 'Wiki-Wiki', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/be/Wiki-Wiki-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/58/WikiWiki-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/46/WikiWiki-Gamma-model.png'},
+    {id: 'wiledile', name: 'Wiledile', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d3/Wiledile-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/bc/Wiledile-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/8b/Wiledile-Gamma-model.png'},
+    {id: 'wintrix', name: 'Wintrix', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/86/Wintrix-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/db/Wintrix-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/5d/Wintrix-Gamma-model.png'},
+    {id: 'wispur', name: 'Wispur', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2b/Wispur-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f5/Wispur-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7b/Wispur-Gamma-model.png'},
+    {id: 'wolkin', name: 'Wolkin', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Wolkin-Ice-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/e/ed/Wolkin-Ice-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7d/Wolkin-Ice-Gamma-model.png'},
+    {id: 'wresolen', name: 'Wresolen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/7d/Wresolen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/6/67/Wresolen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d5/Wresolen-Gamma-model.png'},
+    {id: 'xenark', name: 'Xenark', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f7/Xenark-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/de/Xenark-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/ba/Xenark-Gamma-model.png'},
+    {id: 'yamashkigal', name: 'Yamashkigal', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d5/Yamashkigal-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/59/Yamashkigal-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/b/b1/Yamashkigal-Gamma-model.png'},
+    {id: 'yuteen', name: 'Yuteen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/ae/Yuteen-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4a/Yuteen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a0/Yuteen-Gamma-model.png'},
+    {id: 'yutiny', name: 'Yutiny', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/5/51/Yutiny-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/4/4e/Yutiny-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/1/1d/Yutiny-Gamma-model.png'},
+    {id: 'yutyphoon', name: 'Yutyphoon', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/7/73/Yutyphoon-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/f3/Yutyphoon-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a4/Yutyphoon-Gamma-model.png'},
+    {id: 'zaleo', name: 'Zaleo', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/c/cc/Zaleo-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/8/87/Zaleo-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/f/fc/Zaleo-Gamma-model.png'},
+    {id: 'zepholen', name: 'Zepholen', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/d/d1/Zepholen-M-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/20/Zepholen-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2d/Zepholen-M-Gamma-model.png'},
+    {id: 'zuelong', name: 'Zuelong', image: 'https://static.wikia.nocookie.net/loomian-legacy/images/2/2e/Zuelong-model.png', alpha: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a0/Zuelong-Alpha-model.png', gamma: 'https://static.wikia.nocookie.net/loomian-legacy/images/a/a8/Zuelong-Gamma-model.png'}
+
+];
+
+var myPicker = new picker.Picker({
+    items: items,
+    localStorageKey: 'loomian-picker',
+    defaultSettings: {
+        minBatchSize: 3,
+        maxBatchSize: 20,
+gleamMode: 'normal'
+    }
+});
+var pickerUI = new PickerUI(myPicker, {
+    elements: {
+        pick: "#pick",
+        pass: "#pass",
+        undo: "#undo",
+        redo: "#redo",
+        reset: "#reset",
+        evaluating: "#evaluating",
+        favorites: "#favorites",
+        settings: {
+            gleamMode: '#gleam-mode',
+maxBatchSize: '#max-batch-size'
+
+        }
+    },
+            getItemImageUrl: function(item, settings) {
+        if (settings.gleamMode === 'alpha') {
+            return item.alpha;
+        }
+        if (settings.gleamMode === 'gamma') {
+            return item.gamma;
+        }
+        return item.image;
+    }
+});
+
+pickerUI.initialize();
+
+/* Sortable favorites - you can safely remove this, and the Sortable.min.js script, if you don't want to be able to sort your favorite list. */
+var sortable = new Sortable(pickerUI.elem.favorites.get(0), {
+    draggable: '.item',
+    animation: 100,
+    onStart: function() {
+        pickerUI.elem.favorites.addClass("sorting");
+    },
+    onEnd: function() {
+        pickerUI.elem.favorites.removeClass("sorting");
+    },
+    onUpdate: function() {
+        myPicker.setFavorites(pickerUI.elem.favorites.children().map(function() {
+            return pickerUI.getItem(this);
+        }).get());
+        pickerUI.update(true);
+    }
+});
+/* End sortable favorites */
+</script>
+</body>
+</html>
