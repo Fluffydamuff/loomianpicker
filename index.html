@@ -202,6 +202,20 @@ button.disabled:hover {
     position:relative;
     z-index:3;
 }
+fieldset {
+    border:1px solid #CCC;
+    padding:0 1em;
+    margin-bottom:1em;
+}
+
+legend {
+    font-weight:bold;
+}
+
+.help-text {
+    display:block;
+    font-size:smaller;
+}
 </style>
 </head>
 <body>
@@ -209,10 +223,16 @@ button.disabled:hover {
 
 <p>Find out who you like most! Also great for making a wish list :D</p>
 
-<p>Gleams:
-<label><input type="checkbox" class="gleams" value="alpha"> Alpha Gleams</label>
-<label><input type="checkbox" class="gleams" value="gamma"> Gamma Gleams</label><br>
-Choose how all the Loomians are shown.</p><p><label>Maximum batch size: <input type="number" id="max-batch-size" min="2" max="20" style="width:4em"></label><br>
+<fieldset>
+<legend>Loomian filters</legend>
+
+<p>Include gleams:
+<label>(<input type="checkbox" class="select-all" value="gleams"> Select all)</label><br>
+<label><input type="checkbox" class="gleams" value="normal" checked> Normal</label>,
+<label><input type="checkbox" class="gleams" value="alpha"> Alpha Gleam</label>,
+<label><input type="checkbox" class="gleams" value="gamma"> Gamma Gleam</label>
+<span class="help-text">Only Loomians from the checked options will appear.</span></p>
+</fieldset><p><label>Maximum batch size: <input type="number" id="max-batch-size" min="2" max="20" style="width:4em"></label><br>
 </p>
 
 <p><b>If you would like to start from scratch, click this button:</b> <button type="button" id="reset">Reset</button></p>
@@ -1410,10 +1430,10 @@ var myPicker = new picker.Picker({
     defaultSettings: {
         minBatchSize: 3,
         maxBatchSize: 20,
-        gleams: []
+        gleams: ['normal']
     },
     shouldIncludeItem: function(item, settings) {
-        return item.gleam === 'normal' || (settings.gleams || []).indexOf(item.gleam) !== -1;
+                return (settings.gleams || []).indexOf(item.gleam) !== -1;
     }
 });
 var pickerUI = new PickerUI(myPicker, {
@@ -1434,6 +1454,24 @@ var pickerUI = new PickerUI(myPicker, {
 
 
 pickerUI.initialize();
+
+    /* Select all - based on the Favorite Pokémon Picker's code */
+var gleamOptions = ['normal', 'alpha', 'gamma'];
+
+function setSelectAll() {
+    var value = pickerUI.getSetting('gleams');
+    $('.select-all[value="gleams"]').prop('checked', value.length === gleamOptions.length);
+}
+
+$('.select-all').on('change', function() {
+    pickerUI.setSetting('gleams', $(this).prop('checked') ? gleamOptions : []);
+    myPicker.setSettings(pickerUI.getSettings());
+    pickerUI.update(true);
+});
+
+$('.gleams').on('change', setSelectAll);
+setSelectAll();
+/* End select all */
 
 /* Sortable favorites - you can safely remove this, and the Sortable.min.js script, if you don't want to be able to sort your favorite list. */
 var sortable = new Sortable(pickerUI.elem.favorites.get(0), {
