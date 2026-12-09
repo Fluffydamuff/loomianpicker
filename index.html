@@ -229,7 +229,9 @@ legend {
 <label><input type="checkbox" class="select-all" value="gleams"> Select all</label><br>
 <label><input type="checkbox" class="gleams" value="normal" checked> Normal</label>,
 <label><input type="checkbox" class="gleams" value="alpha"> Alpha Gleam</label>,
-<label><input type="checkbox" class="gleams" value="gamma"> Gamma Gleam</label>
+<label><input type="checkbox" class="gleams" value="gamma"> Gamma Gleam</label><br>
+<label><input type="checkbox" class="gleams" value="soulburst"> Soul Burst</label>
+    
 
 <p><label>Maximum batch size: <input type="number" id="max-batch-size" min="2" max="20" style="width:4em"></label><br>
 </p>
@@ -1488,7 +1490,8 @@ var myPicker = new picker.Picker({
         gleams: ['normal']
     },
     shouldIncludeItem: function(item, settings) {
-                return (settings.gleams || []).indexOf(item.gleam) !== -1;
+                        var gleams = settings.gleams || [];
+        return gleams.indexOf(item.gleam) !== -1 && (!item.soulburst || gleams.indexOf('soulburst') !== -1);
     }
 });
 var pickerUI = new PickerUI(myPicker, {
@@ -1511,7 +1514,7 @@ var pickerUI = new PickerUI(myPicker, {
 pickerUI.initialize();
 
     /* Select all - based on the Favorite Pokémon Picker's code */
-var gleamOptions = ['normal', 'alpha', 'gamma'];
+var gleamOptions = ['normal', 'alpha', 'gamma', 'soulburst'];
 
 function setSelectAll() {
     var value = pickerUI.getSetting('gleams');
