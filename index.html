@@ -1495,11 +1495,11 @@ var myPicker = new picker.Picker({
     defaultSettings: {
         minBatchSize: 3,
         maxBatchSize: 20,
-        gleams: ['normal']
+         gleams: ['normal', 'regular']
     },
     shouldIncludeItem: function(item, settings) {
                         var gleams = settings.gleams || [];
-        return gleams.indexOf(item.gleam) !== -1 && (!item.soulburst || gleams.indexOf('soulburst') !== -1);
+                return gleams.indexOf(item.gleam) !== -1 && gleams.indexOf(item.soulburst ? 'soulburst' : 'regular') !== -1;
     }
 });
 var pickerUI = new PickerUI(myPicker, {
@@ -1522,7 +1522,7 @@ var pickerUI = new PickerUI(myPicker, {
 pickerUI.initialize();
 
     /* Select all - based on the Favorite Pokémon Picker's code */
-var gleamOptions = ['normal', 'alpha', 'gamma', 'soulburst'];
+var gleamOptions = ['normal', 'alpha', 'gamma', 'regular', 'soulburst'];
 
 function setSelectAll() {
     var value = pickerUI.getSetting('gleams');
